@@ -1,0 +1,25 @@
+.mistake-book { max-width: 900px; }
+.mistake-book-heading { align-items: center; margin-bottom: 16px; }
+.mistake-book-start { min-height: 48px; margin: 0 0 16px; }
+.mistake-book-start:disabled { opacity: .6; }
+.mistake-book-table-wrap, .mistake-book-empty {
+  background: #fff; border: 1px solid var(--light-stroke); border-radius: 16px;
+}
+.mistake-book-table-wrap { overflow: auto; }
+.mistake-book-empty { color: var(--light-muted); padding: 24px 16px; }
+.mistake-book-table { width: 100%; min-width: 350px; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+.mistake-book-table th, .mistake-book-table td {
+  text-align: center; padding: 12px clamp(6px, 1.8vw, 17px);
+}
+.mistake-book-table th:first-child { text-align: left; }
+.mistake-book-table thead { background: #edf3ee; color: #405e53; font-size: 14px; }
+.mistake-book-table tbody tr { border-top: 1px solid var(--light-stroke); }
+.mistake-book-table tbody th { font-size: clamp(16px, 2.6vw, 22px); font-weight: 750; }
+.mistake-book-table tbody th span { display: block; white-space: nowrap; }
+.mistake-book-table tbody th small { display: block; color: var(--light-muted); font-size: 12px; font-weight: 550; }
+.mistake-book-wrong { color: #9b473a; font-weight: 680; }
+.mistake-book-correct, .mistake-book-streak { color: #17644d; font-weight: 730; }
+@media (max-width: 460px) {
+  .mistake-book-heading { align-items: flex-start; }
+  .mistake-book-table thead { font-size: 13px; }
+}
