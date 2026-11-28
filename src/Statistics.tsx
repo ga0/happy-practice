@@ -4,7 +4,7 @@ import { ParentSettings } from './ParentSettings.tsx'
 import { RoundHistory } from './RoundHistory.tsx'
 import { config } from './domain/config.ts'
 import { digits, heatmapRows, symbol } from './domain/math.ts'
-import { countAnswers, factSummaries, recentHistory, regroupSummary, relatedWholeSummary, summarize } from './domain/stats.ts'
+import { countAnswers, factSummaries, recentHistory, regroupSummary, summarize } from './domain/stats.ts'
 import type { Attempt, History, Operation } from './domain/types.ts'
 
 const operations = { add: '加法', sub: '减法' }
@@ -75,7 +75,6 @@ export function Statistics({ history, error, reload, onBack, onClear }: Props) {
   const rows = useMemo(() => heatmapRows(operation), [operation])
   const active = windowed.rounds.filter(round => round.status === 'active').length
   const selectedSummary = selection ? grouped.get(selection.key) ?? emptySummary : null
-  const related = selection ? relatedWholeSummary(windowed.attempts, selection.key) : null
   useEffect(() => { if (selection) detail.current?.scrollIntoView({ block: 'nearest' }) }, [selection])
 
   function changeOperation(next: Operation) {
@@ -112,7 +111,7 @@ export function Statistics({ history, error, reload, onBack, onClear }: Props) {
         <header className="stats-heading">
           <div>
             <h1>{operations[operation]}练习热力图</h1>
-            <p>每格统计一道基础算式的无提示首次作答。</p>
+            <p>基础算式与用到它的整题一起统计正确率。</p>
           </div>
           <div className="history-status">
             <strong>最近 {config.historyRounds} 轮常规练习</strong>
@@ -129,7 +128,7 @@ export function Statistics({ history, error, reload, onBack, onClear }: Props) {
               <button aria-pressed={metric === 'accuracy'} onClick={() => setMetric('accuracy')}>正确率</button>
               <button aria-pressed={metric === 'speed'} onClick={() => setMetric('speed')}>速度</button>
             </div>
-            <p>点格子查看次数与用时</p>
+            <p>{metric === 'accuracy' ? '点格子查看答对次数' : '速度按单独作答的基础算式计算'}</p>
           </div>
           <div className={`heat-scroll${operation === 'sub' ? ' heat-scroll-sub' : ''}`} tabIndex={0} aria-label="可滚动热力图">
             <table className="heat-grid" aria-label={`${operations[operation]}基础事实${metric === 'accuracy' ? '正确率' : '速度'}`}>
@@ -164,22 +163,18 @@ export function Statistics({ history, error, reload, onBack, onClear }: Props) {
             <span className="legend-key"><i className="legend-empty" />无样本</span>
             <span className="legend-key"><i className="legend-few" />样本少（少于 {config.fewSamples} 条）</span>
           </div>
-          {selection && selectedSummary && related && <section className="fact-detail" ref={detail}
+          {selection && selectedSummary && <section className="fact-detail" ref={detail}
             aria-label={`${selection.left} ${symbol(operation)} ${selection.right} 的详情`}>
             <div className="detail-title">
               <h2>{selection.left} {symbol(operation)} {selection.right}</h2>
               {operation === 'add' && selection.left !== selection.right && <span>与 {selection.right} + {selection.left} 合并统计</span>}
             </div>
             <div className="detail-metrics">
-              <div><span>无提示首次答对</span><b>{selectedSummary.amount ? `${selectedSummary.correct} / ${selectedSummary.amount} 次` : '暂无样本'}</b></div>
-              <div><span>速度中位数</span><b>{seconds(selectedSummary.medianMs)}</b></div>
+              <div><span>答对 / 总作答</span><b>{selectedSummary.amount ? `${selectedSummary.correct} / ${selectedSummary.amount} 次` : '暂无样本'}</b></div>
+              <div><span>基础算式用时中位数</span><b>{seconds(selectedSummary.medianMs)}</b></div>
               <div><span>样本来源</span><b>{selectedSummary.roundCount} 轮</b></div>
               <div><span>出题目的</span><b>覆盖 {selectedSummary.coverage} · 诊断 {selectedSummary.diagnosis}</b></div>
             </div>
-            <details className="related-details">
-              <summary>包含此组合的整题</summary>
-              <p>{related.amount ? `答对 ${related.correct} / ${related.amount} 题，速度中位数 ${seconds(related.medianMs)}。` : '暂无关联整题作答。'} 这部分单独统计。</p>
-            </details>
           </section>}
         </section>
         <div className="regroup-grid">

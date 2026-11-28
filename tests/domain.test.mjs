@@ -5,7 +5,7 @@ import { config } from '../src/domain/config.ts'
 import { factKey, heatmapRows, isTrainingQuestion, makeQuestion, parseAnswer, split } from '../src/domain/math.ts'
 import { buildThresholds, earnsSpeedReward, nextStreak, speedGroup } from '../src/domain/rewards.ts'
 import { nextQuestion } from '../src/domain/scheduler.ts'
-import { countAnswers, factSummaries, isIndependent, isSpeedSample, percentile, recentHistory, regroupSummary, relatedWholeSummary, summarize } from '../src/domain/stats.ts'
+import { countAnswers, factSummaries, isIndependent, isSpeedSample, percentile, recentHistory, regroupSummary, summarize } from '../src/domain/stats.ts'
 
 function makeRound(sequence = 1, extra = {}) {
   return {
@@ -68,23 +68,42 @@ test('addition triangle has exactly 55 distinct keys and subtraction keeps its d
   assert.equal(subtraction[10][0], null)
 })
 
-test('whole errors and direct diagnostic fact answers are aggregated separately', () => {
+test('addition and subtraction heatmap accuracy combines direct and whole answers', () => {
+  const round = makeRound(1, { operation: 'mixed' })
+  const cases = [
+    { operation: 'add', whole: [45, 27], fact: [7, 5], wrongAnswer: 62 },
+    { operation: 'sub', whole: [25, 17], fact: [15, 7], wrongAnswer: 9 },
+  ]
+  for (const { operation, whole, fact, wrongAnswer } of cases) {
+    const wholeQuestion = makeQuestion(operation, ...whole)
+    const factQuestion = makeQuestion(operation, ...fact, 'diagnostic')
+    const wrong = attempt(round, presentation(round, wholeQuestion), wrongAnswer)
+    const correctFact = attempt(round, presentation(round, factQuestion, 2), factQuestion.answer)
+    const correctWhole = attempt(round, presentation(round, wholeQuestion, 3), wholeQuestion.answer, { elapsedMs: 9000 })
+    const key = factQuestion.target
+    assert.equal(factSummaries([wrong]).get(key).accuracy, 0)
+    const facts = factSummaries([wrong, correctFact, correctWhole]).get(key)
+    assert.deepEqual(countAnswers([wrong, correctFact, correctWhole]), { amount: 3, correct: 2, wrong: 1, accuracy: 2 / 3 })
+    assert.deepEqual([facts.correct, facts.amount, facts.accuracy], [2, 3, 2 / 3])
+    assert.deepEqual([facts.diagnosis, facts.speedAmount, facts.medianMs], [1, 1, 4000])
+    assert.equal(regroupSummary([wrong, correctFact, correctWhole], operation).accuracy, 0.5)
+  }
+})
+
+test('whole answers count once per linked cell', () => {
   const round = makeRound()
-  const wrong = attempt(round, presentation(round, makeQuestion('add', 45, 27)), 62)
-  const correct = attempt(round, presentation(round, makeQuestion('add', 5, 7, 'diagnostic'), 2), 12)
-  const key = factKey('add', 5, 7)
-  assert.equal(factSummaries([wrong]).has(key), false)
-  const facts = factSummaries([wrong, correct]).get(key)
-  assert.equal(facts.correct, 1)
-  assert.equal(facts.amount, 1)
-  assert.equal(facts.accuracy, 1)
-  assert.deepEqual(countAnswers([wrong, correct]), { amount: 2, correct: 1, wrong: 1, accuracy: 0.5 })
-  assert.equal(facts.diagnosis, 1)
-  assert.equal(facts.medianMs, 4000)
-  assert.equal(relatedWholeSummary([wrong, correct], key).accuracy, 0)
-  assert.equal(regroupSummary([wrong, correct], 'add').accuracy, 0)
-  const duplicateStructure = makeQuestion('add', 22, 33)
-  assert.deepEqual(duplicateStructure.relatedFacts, ['ADD_FACT:2:3'])
+  const sameFacts = makeQuestion('add', 22, 33)
+  const distinctFacts = makeQuestion('add', 24, 35)
+  const sharedKey = factKey('add', 2, 3)
+  const unitsKey = factKey('add', 4, 5)
+  const repeatedKey = { ...sameFacts, relatedFacts: [sharedKey, sharedKey] }
+  const wrong = attempt(round, presentation(round, repeatedKey), 56)
+  const correct = attempt(round, presentation(round, distinctFacts, 2), 59)
+  const groups = factSummaries([wrong, correct])
+  assert.deepEqual(sameFacts.relatedFacts, [sharedKey])
+  assert.deepEqual([...groups.keys()], [sharedKey, unitsKey])
+  assert.deepEqual([groups.get(sharedKey).amount, groups.get(sharedKey).accuracy], [2, 0.5])
+  assert.deepEqual([groups.get(unitsKey).amount, groups.get(unitsKey).accuracy, groups.get(unitsKey).medianMs], [1, 1, null])
 })
 
 test('all-wrong rounds respect cover quota and cap even with diagnostics', () => {

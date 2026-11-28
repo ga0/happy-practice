@@ -39,10 +39,8 @@ export function countAnswers(attempts: Attempt[]) {
   return { amount, correct, wrong: amount - correct, accuracy: amount === 0 ? null : correct / amount }
 }
 
-export function summarize(attempts: Attempt[]) {
-  const samples = attempts.filter(isIndependent)
+function summarizeSamples(samples: Attempt[], speed: Attempt[]) {
   const { amount, correct, accuracy } = countAnswers(samples)
-  const speed = samples.filter(isSpeedSample)
   return {
     amount, correct, accuracy,
     medianMs: percentile(speed.map(attempt => attempt.activity.elapsedMs), 0.5),
@@ -53,23 +51,30 @@ export function summarize(attempts: Attempt[]) {
   }
 }
 
+export function summarize(attempts: Attempt[]) {
+  const samples = attempts.filter(isIndependent)
+  return summarizeSamples(samples, samples.filter(isSpeedSample))
+}
+
 export function factSummaries(attempts: Attempt[]) {
   const groups = new Map<string, Attempt[]>()
   for (const attempt of attempts) {
-    if (attempt.question.kind !== 'fact' || !isIndependent(attempt)) continue
-    const key = attempt.question.target
-    const previous = groups.get(key)
-    if (previous) previous.push(attempt)
-    else groups.set(key, [attempt])
+    if (!isIndependent(attempt)) continue
+    const { kind, target, relatedFacts } = attempt.question
+    const keys = kind === 'fact' ? [target] : new Set(relatedFacts)
+    for (const key of keys) {
+      const group = groups.get(key)
+      if (group) group.push(attempt)
+      else groups.set(key, [attempt])
+    }
   }
-  return new Map([...groups].map(([key, group]) => [key, summarize(group)]))
+  return new Map([...groups].map(([key, group]) => {
+    const speed = group.filter(attempt => attempt.question.kind === 'fact' && isSpeedSample(attempt))
+    return [key, summarizeSamples(group, speed)]
+  }))
 }
 
 export function regroupSummary(attempts: Attempt[], operation: Operation) {
   return summarize(attempts.filter(({ question }) =>
     question.kind === 'whole' && question.operation === operation && question.structure.regroup))
-}
-
-export function relatedWholeSummary(attempts: Attempt[], key: string) {
-  return summarize(attempts.filter(({ question }) => question.kind === 'whole' && question.relatedFacts.includes(key)))
 }

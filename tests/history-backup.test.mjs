@@ -7,7 +7,7 @@ import { makeQuestion } from '../src/domain/math.ts'
 import { mistakeEntries, reviewQuestion } from '../src/domain/mistakes.ts'
 import { roundRecords } from '../src/domain/roundHistory.ts'
 import { roundRecordTarget } from '../src/domain/roundSpeed.ts'
-import { recentHistory } from '../src/domain/stats.ts'
+import { factSummaries, recentHistory } from '../src/domain/stats.ts'
 
 const empty = () => ({ rounds: [], presentations: [], attempts: [] })
 const serialize = history => JSON.stringify({ schemaVersion: 1, exportedAt: '2026-11-28T02:00:00.000Z', config, ...history })
@@ -45,6 +45,7 @@ test('an exported backup restores mistakes, review streaks, statistics and the c
   history.rounds.push(legacy, normal, review)
   const question = makeQuestion('add', 5, 7)
   addAnswer(history, legacy, 1, question, '12', 2400)
+  addAnswer(history, legacy, 2, makeQuestion('add', 45, 27), '72', 2800)
   for (let i = 1; i <= 12; i++) addAnswer(history, normal, i, question, i === 1 ? '11' : '12', 2500 + i * 500)
   const replay = reviewQuestion(mistakeEntries(history)[0])
   addAnswer(history, review, 1, replay, '12', 9000)
@@ -53,9 +54,12 @@ test('an exported backup restores mistakes, review streaks, statistics and the c
   const restored = withPlan(empty(), planHistoryImport(empty(), parseHistoryBackup(serialize(history))))
   assert.deepEqual(mistakeEntries(restored).map(item => [item.question.target, item.streak]), [[question.target, 2]])
   assert.deepEqual(roundRecords(restored).map(item => [item.round.id, item.correct, item.wrong]), [
-    ['review', 2, 0], ['practice', 11, 1], ['legacy', 1, 0],
+    ['review', 2, 0], ['practice', 11, 1], ['legacy', 2, 0],
   ])
-  assert.equal(recentHistory(restored.rounds, restored.attempts).attempts.length, 13)
+  const recent = recentHistory(restored.rounds, restored.attempts)
+  assert.equal(recent.attempts.length, 14)
+  const combined = factSummaries(recent.attempts).get(question.target)
+  assert.deepEqual([combined.correct, combined.amount, combined.speedAmount], [13, 14, 12])
   assert.equal(roundRecordTarget(restored, round('next', 4)), 6000)
 })
 

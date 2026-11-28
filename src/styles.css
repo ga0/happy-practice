@@ -234,9 +234,6 @@ dialog::backdrop { background: #06121bc9; }
 .detail-metrics { display: grid; grid-template-columns: repeat(4, auto); gap: 13px; }
 .detail-metrics > div { display: grid; align-content: start; gap: 4px; }
 .detail-metrics b { font-size: 16px; }
-.related-details { border-top: 1px solid var(--light-stroke); padding-top: 11px; margin-top: 13px; color: var(--light-muted); font-size: 14px; }
-.related-details summary { cursor: pointer; color: #286451; font-weight: 700; padding: 5px 0; }
-.related-details p { margin-top: 6px; }
 .regroup-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: clamp(10px, 2.2vw, 20px); margin-top: clamp(10px, 2vw, 20px); align-items: start; }
 .regroup-card { padding: clamp(13px, 2.4vw, 25px); }
 .regroup-card h2 { font-size: clamp(20px, 2.7vw, 29px); font-weight: 800; }
