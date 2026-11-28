@@ -242,6 +242,9 @@ dialog::backdrop { background: #06121bc9; }
 .settings-heading { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
 .settings-dialog p { margin: 10px 0; color: var(--light-muted); line-height: 1.6; }
 .export-button { display: inline-flex; align-items: center; justify-content: center; gap: 7px; margin-top: 4px; padding: 10px 15px; background: #18745e; color: #fff; border: 0; border-radius: 9px; min-height: 46px; font-weight: 700; }
+.backup-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.backup-actions .export-button { margin-top: 0; }
+.backup-actions .import-button { min-height: 46px; font-size: 16px; padding: 9px 13px; }
 .settings-clear { margin-top: 21px; padding-top: 18px; border-top: 1px solid var(--light-stroke); }
 .clear-button {
   display: inline-flex; align-items: center; justify-content: center; gap: 7px;

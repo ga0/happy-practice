@@ -1,15 +1,19 @@
 import { useEffect, useRef, useState } from 'react'
-import { DownloadSimpleIcon, GearSixIcon, TrashIcon, XIcon } from '@phosphor-icons/react'
+import { DownloadSimpleIcon, GearSixIcon, TrashIcon, UploadSimpleIcon, XIcon } from '@phosphor-icons/react'
 import { config } from './domain/config.ts'
-import { loadHistory } from './storage.ts'
+import { BackupError } from './domain/historyBackup.ts'
+import { importHistory, loadHistory } from './storage.ts'
 
-export function ParentSettings({ onClear }: { onClear: () => Promise<void> }) {
+export function ParentSettings({ onClear, onImported }: { onClear: () => Promise<void>; onImported: () => void }) {
   const [exportState, setExportState] = useState<'idle' | 'working' | 'done' | 'error'>('idle')
+  const [importStatus, setImportStatus] = useState<{ state: 'idle' | 'working' | 'done' | 'error'; message: string }>({ state: 'idle', message: '' })
   const [clearState, setClearState] = useState<'idle' | 'confirm' | 'working' | 'done' | 'error'>('idle')
   const dialog = useRef<HTMLDialogElement>(null)
   const cancelButton = useRef<HTMLButtonElement>(null)
   const closeButton = useRef<HTMLButtonElement>(null)
   const clearButton = useRef<HTMLButtonElement>(null)
+  const backupInput = useRef<HTMLInputElement>(null)
+  const transferring = exportState === 'working' || importStatus.state === 'working'
   const confirming = clearState === 'confirm' || clearState === 'working' || clearState === 'error'
 
   useEffect(() => {
@@ -20,6 +24,7 @@ export function ParentSettings({ onClear }: { onClear: () => Promise<void> }) {
   function open() {
     setClearState('idle')
     if (exportState !== 'working') setExportState('idle')
+    if (importStatus.state !== 'working') setImportStatus({ state: 'idle', message: '' })
     dialog.current?.showModal()
   }
 
@@ -51,12 +56,31 @@ export function ParentSettings({ onClear }: { onClear: () => Promise<void> }) {
     }
   }
 
+  async function restoreHistory(file: File) {
+    setImportStatus({ state: 'working', message: '' })
+    setExportState('idle')
+    try {
+      const result = await importHistory(await file.text())
+      const message = result.rounds || result.presentations || result.attempts || result.updated
+        ? `导入完成，新增 ${result.rounds} 轮、${result.attempts} 条作答${result.updated ? '，并补全了已有训练进度' : ''}。`
+        : '没有需要新增的记录。'
+      setImportStatus({ state: 'done', message })
+      onImported()
+    } catch (error) {
+      setImportStatus({
+        state: 'error',
+        message: error instanceof BackupError ? error.message : '导入失败，已有记录仍保留。请重试。',
+      })
+    }
+  }
+
   async function confirmClear() {
     if (clearState !== 'confirm' && clearState !== 'error') return
     setClearState('working')
     try {
       await onClear()
       setExportState('idle')
+      setImportStatus({ state: 'idle', message: '' })
       setClearState('done')
     } catch {
       setClearState('error')
@@ -89,14 +113,27 @@ export function ParentSettings({ onClear }: { onClear: () => Promise<void> }) {
               <XIcon size={22} />
             </button>
           </div>
-          <p>记录保存在当前浏览器。导出 JSON 可备份全部轮次和原始作答。</p>
-          <button className="export-button" onClick={() => void exportHistory()} disabled={exportState === 'working'}>
-            <DownloadSimpleIcon size={21} weight="bold" />{exportState === 'working' ? '正在导出…' : '导出原始记录'}
-          </button>
+          <p>记录保存在当前浏览器。导入备份 JSON 会合并已有记录，并跳过重复作答。</p>
+          <div className="backup-actions">
+            <button className="export-button" onClick={() => void exportHistory()} disabled={transferring}>
+              <DownloadSimpleIcon size={21} weight="bold" />{exportState === 'working' ? '正在导出…' : '导出原始记录'}
+            </button>
+            <button className="stats-nav-button import-button" onClick={() => backupInput.current?.click()} disabled={transferring}>
+              <UploadSimpleIcon size={21} weight="bold" />{importStatus.state === 'working' ? '正在导入…' : '导入练习记录'}
+            </button>
+            <input type="file" accept=".json,application/json" ref={backupInput} hidden
+              onChange={event => {
+                const file = event.currentTarget.files?.[0]
+                event.currentTarget.value = ''
+                if (file) void restoreHistory(file)
+              }} />
+          </div>
           {exportState === 'done' && <p role="status">已请求保存 JSON 文件。</p>}
           {exportState === 'error' && <p className="settings-error" role="alert">导出失败，请重试。</p>}
+          {importStatus.state === 'done' && <p role="status">{importStatus.message}</p>}
+          {importStatus.state === 'error' && <p className="settings-error" role="alert">{importStatus.message}</p>}
           <div className="settings-clear">
-            <button className="clear-button" ref={clearButton} disabled={exportState === 'working'} onClick={() => setClearState('confirm')}>
+            <button className="clear-button" ref={clearButton} disabled={transferring} onClick={() => setClearState('confirm')}>
               <TrashIcon size={19} aria-hidden="true" />清空练习记录
             </button>
             {clearState === 'done' && <p role="status">练习记录已清空。</p>}

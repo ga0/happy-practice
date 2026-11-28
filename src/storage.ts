@@ -1,5 +1,6 @@
 import { newId } from './domain/attempts.ts'
 import { config } from './domain/config.ts'
+import { parseHistoryBackup, planHistoryImport } from './domain/historyBackup.ts'
 import { buildThresholds } from './domain/rewards.ts'
 import type { Activity, Attempt, Device, History, Presentation, Round } from './domain/types.ts'
 
@@ -63,6 +64,48 @@ export async function loadHistory(): Promise<History> {
     transactionDone(tx),
   ])
   return { rounds, presentations, attempts }
+}
+
+export async function importHistory(contents: string) {
+  const backup = parseHistoryBackup(contents)
+  const db = await database()
+  const tx = db.transaction(historyStores, 'readwrite')
+  const done = transactionDone(tx)
+  const roundStore = tx.objectStore('rounds')
+  const presentationStore = tx.objectStore('presentations')
+  const attemptStore = tx.objectStore('attempts')
+  const rounds = roundStore.getAll()
+  const presentations = presentationStore.getAll()
+  const attempts = attemptStore.getAll()
+  let remaining = 3
+  let plan: ReturnType<typeof planHistoryImport> | undefined
+  let planError: unknown
+
+  function onRead() {
+    if (--remaining !== 0) return
+    try {
+      plan = planHistoryImport({ rounds: rounds.result, presentations: presentations.result, attempts: attempts.result }, backup)
+      for (const { sequence: _sourceSequence, ...round } of plan.newRounds) roundStore.add(round)
+      for (const round of plan.updatedRounds) roundStore.put(round)
+      for (const presentation of plan.presentations) presentationStore.put(presentation)
+      for (const attempt of plan.attempts) attemptStore.add(attempt)
+    } catch (error) {
+      planError = error
+      tx.abort()
+    }
+  }
+
+  // Add writes from the final request callback so Safari keeps this transaction active.
+  rounds.onsuccess = onRead
+  presentations.onsuccess = onRead
+  attempts.onsuccess = onRead
+  try {
+    await done
+  } catch (error) {
+    throw planError ?? error
+  }
+  if (!plan) throw new Error('无法完成备份合并。')
+  return plan.summary
 }
 
 export async function clearHistory(): Promise<void> {

@@ -85,7 +85,7 @@ export function Statistics({ history, error, reload, onBack, onClear }: Props) {
             <button className="stats-nav-button" onClick={() => { setShowRecords(!showRecords); window.scrollTo(0, 0) }}>
               {showRecords ? <><ChartBarIcon size={19} />查看热力图</> : <><ClockCounterClockwiseIcon size={19} />练习记录</>}
             </button>
-            <ParentSettings onClear={async () => { await onClear(); setSelection(null) }} />
+            <ParentSettings onClear={async () => { await onClear(); setSelection(null) }} onImported={reload} />
           </div>
         </nav>
         {error && <div className="stats-error" role="alert">{error} <button className="stats-text-button" onClick={reload}>重试</button></div>}
