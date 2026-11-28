@@ -162,6 +162,7 @@ h1, h2, p, dl, dd { margin: 0; }
 .key:active:not(:disabled) { background: #2b4c61; }
 .key-confirm { font-family: inherit; font-size: clamp(19px, 5vw, 44px); font-weight: 850; color: #082920; background: #54f0cb; border-color: #64f8d4; }
 .key-confirm:disabled { color: #093930; background: #43cbb0; border-color: #49c9ad; }
+.keypad-awaiting-place .key:disabled { opacity: .58; }
 @media (hover: hover) { .key-confirm:hover:not(:disabled) { background: #85f8df; } }
 .key-confirm:active:not(:disabled) { background: #67d8b9; }
 

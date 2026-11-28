@@ -16,29 +16,38 @@ function attempt(id, question, correct, raw, roundId = 'main') {
 
 const historyWithAttempts = attempts => ({ rounds: [], presentations: [], attempts })
 
-test('positioned input supports either order without filling missing places', () => {
-  const unitsFirst = enterAnswerDigit(emptyAnswer(true), '7', false)
+test('answers require a manual position and can fill either order', () => {
+  const blank = emptyAnswer()
+  assert.equal(blank.selected, null)
+  assert.equal(enterAnswerDigit(blank, '7', false), blank)
+  assert.equal(deleteAnswerDigit(blank), blank)
+  assert.equal(answerForSubmission(blank), null)
+
+  const unitsFirst = enterAnswerDigit({ ...blank, selected: 'units' }, '7', false)
   assert.equal(unitsFirst.selected, 'tens')
   assert.equal(answerForSubmission(unitsFirst), '7')
   assert.equal(answerForSubmission(enterAnswerDigit(unitsFirst, '4', false)), '47')
 
-  const tensFirst = enterAnswerDigit({ ...emptyAnswer(true), selected: 'tens' }, '4', false)
+  const tensFirst = enterAnswerDigit({ ...emptyAnswer(), selected: 'tens' }, '4', false)
   assert.equal(tensFirst.selected, 'units')
   assert.equal(answerForEvent(tensFirst), '4_')
   assert.equal(answerForSubmission(tensFirst), null)
   assert.equal(answerForSubmission(enterAnswerDigit(tensFirst, '0', false)), '40')
 })
 
-test('desktop input, targeted deletion, and the single slot for a steps answer still work', () => {
-  const first = enterAnswerDigit(emptyAnswer(false), '3', false)
+test('targeted deletion and the single steps answer respect the selected slot', () => {
+  const first = enterAnswerDigit({ ...emptyAnswer(), selected: 'tens' }, '3', false)
   const second = enterAnswerDigit(first, '8', false)
-  assert.equal(answerForSubmission(first), '3')
   assert.equal(answerForSubmission(second), '38')
-  assert.equal(answerForSubmission(deleteAnswerDigit(second)), '3')
+  assert.equal(answerForSubmission(deleteAnswerDigit(second)), null)
   assert.equal(answerForSubmission(deleteAnswerDigit({ ...second, selected: 'tens' })), '8')
-  const step = enterAnswerDigit(emptyAnswer(true), '0', true)
-  assert.equal(answerForSubmission(step), '0')
-  assert.equal(answerForSubmission(deleteAnswerDigit(step)), null)
+  const blank = emptyAnswer()
+  assert.equal(enterAnswerDigit(blank, '0', true), blank)
+  const step = enterAnswerDigit({ ...blank, selected: 'tens' }, '0', true)
+  assert.equal(step.selected, 'tens')
+  assert.equal(answerForSubmission(step, true), '0')
+  assert.equal(answerForEvent(step, true), '0')
+  assert.equal(answerForSubmission(deleteAnswerDigit(step), true), null)
 })
 
 test('wrong attempts enter the book, failures reset the streak, and three review successes remove an entry', () => {

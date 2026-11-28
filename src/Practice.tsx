@@ -75,7 +75,7 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
   const [phase, setPhase] = useState<Phase>('loading')
   const [paused, setPaused] = useState(false)
   const [pageInactive, setPageInactive] = useState(document.hidden)
-  const [answer, setAnswer] = useState(() => emptyAnswer(round.device === 'touchscreen'))
+  const [answer, setAnswer] = useState(emptyAnswer)
   const [mode, setMode] = useState<InputMode | null>(null)
   const [preferredMode, setPreferredMode] = useState(() => mostRecentInput(round, history.recent))
   const [streak, setStreak] = useState(0)
@@ -152,7 +152,7 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
       }
       shown.current.push(next)
       previousQuestionsMs.current = roundElapsed()
-      const digits = emptyAnswer(round.device === 'touchscreen' || question.kind === 'step')
+      const digits = emptyAnswer()
       live.current = { presentation: next, activity, activeSince: null, digits }
       saveRecovery(live.current)
       setFeedback(null)
@@ -279,23 +279,23 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
 
   function press(key: string, inputMode: BasicMode) {
     const current = live.current
-    if (!current || phaseRef.current !== 'ready' || blockers.current.size) return
+    if (!current || phaseRef.current !== 'ready' || blockers.current.size || current.digits.selected === null) return
+    const singleDigit = current.presentation.question.kind === 'step'
     if (key === 'confirm') {
-      const response = answerForSubmission(current.digits)
+      const response = answerForSubmission(current.digits, singleDigit)
       if (response !== null) void confirm(current, response, inputMode)
       return
     }
     const deleting = key === 'delete'
-    const singleDigit = current.presentation.question.kind === 'step'
-    const place = singleDigit ? 'tens' : current.digits.selected ?? undefined
+    const place = current.digits.selected
     const digits = deleting ? deleteAnswerDigit(current.digits) : enterAnswerDigit(current.digits, key, singleDigit)
-    if (digits === current.digits || (deleting && answerForEvent(digits) === answerForEvent(current.digits))) return
+    if (digits === current.digits) return
     const time = Date.now()
     current.digits = digits
     current.activity.firstInputAt ??= time
     current.activity.inputMode = combineInputModes(current.activity.inputMode, inputMode)
     current.activity.events.push({
-      kind: deleting ? 'delete' : 'digit', digit: deleting ? undefined : key, place, value: answerForEvent(digits), mode: inputMode, at: time,
+      kind: deleting ? 'delete' : 'digit', digit: deleting ? undefined : key, place, value: answerForEvent(digits, singleDigit), mode: inputMode, at: time,
     })
     setAnswer(digits)
     setMode(current.activity.inputMode)
@@ -304,7 +304,8 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
 
   function choosePlace(place: DigitPlace) {
     const current = live.current
-    if (!current || phaseRef.current !== 'ready' || blockers.current.size || current.presentation.question.kind === 'step') return
+    if (!current || phaseRef.current !== 'ready' || blockers.current.size) return
+    if (current.presentation.question.kind === 'step' && place !== 'tens') return
     current.digits = { ...current.digits, selected: place }
     setAnswer(current.digits)
   }
@@ -371,13 +372,10 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
         return
       }
       if (blockers.current.has('pause')) return
-      if (event.key === 'ArrowLeft' || event.key === 'ArrowRight') {
-        event.preventDefault()
-        choosePlace(event.key === 'ArrowLeft' ? 'tens' : 'units')
-        return
+      if (event.key === 'Enter' && event.target instanceof HTMLElement) {
+        if (event.target.closest('.practice-head-actions, .practice-error')) return
+        if (live.current?.digits.selected === null && event.target.closest('.answer-place')) return
       }
-      if (event.key === 'Enter' && event.target instanceof HTMLElement &&
-          event.target.closest('.answer-place, .practice-head-actions, .practice-error')) return
       if (/^\d$/.test(event.key)) {
         event.preventDefault()
         press(event.key, 'keyboard')
@@ -464,6 +462,10 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
     : timeRemaining <= 0 ? '继续作答' : '速度挑战'
   const buttons = ['1', '2', '3', '4', '5', '6', '7', '8', '9', 'delete', '0', 'confirm']
   const ready = phase === 'ready' && !paused && !pageInactive
+  const singleDigit = question?.kind === 'step'
+  const answerPlaces: DigitPlace[] = singleDigit ? ['tens'] : ['tens', 'units']
+  const answerHint = answer.selected === null ? (singleDigit ? '请先点选十位' : '请先点选十位或个位')
+    : !singleDigit && answer.tens !== '' && answer.units === '' ? '请填写个位' : ''
   const index = presentation?.ordinal ?? 1
   const currentMistake = question && reviewing ? review.current?.book.get(mistakeKey(question)) : undefined
 
@@ -524,18 +526,16 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
             )}
           </div>
           <div className={`answer-region${feedback?.correct ? ' is-correct' : ''}${feedback && !feedback.correct ? ' is-incorrect' : ''}${feedback?.fast ? ' is-fast' : ''}${feedback?.milestone ? ' has-milestone' : ''}${(feedback?.milestone ?? 0) >= 8 ? ' big-milestone' : ''}`}>
-            {question?.kind === 'step'
-              ? <div className="answer-slot" aria-label={answer.units === '' ? '十位答案为空' : `十位答案 ${answer.units}`}>{answer.units}</div>
-              : <div className="answer-places" role="group" aria-label="按位填写答案">
-                {(['tens', 'units'] as const).map(place => {
-                  const label = place === 'tens' ? '十位' : '个位'
-                  return <button type="button" className="answer-place" key={place}
-                    aria-label={answer[place] ? `${label} ${answer[place]}` : label}
-                    aria-pressed={answer.selected === place} disabled={!ready} onClick={() => choosePlace(place)}>
-                    <span>{label}</span><span className="answer-slot">{answer[place]}</span>
-                  </button>
-                })}
-              </div>}
+            <div className="answer-places" role="group" aria-label="按位填写答案">
+              {answerPlaces.map(place => {
+                const label = place === 'tens' ? '十位' : '个位'
+                return <button type="button" className="answer-place" key={place}
+                  aria-label={answer[place] ? `${label} ${answer[place]}` : label}
+                  aria-pressed={answer.selected === place} disabled={!ready} onClick={() => choosePlace(place)}>
+                  <span>{label}</span><span className="answer-slot">{answer[place]}</span>
+                </button>
+              })}
+            </div>
             {(feedback?.fast || Boolean(feedback?.milestone)) && <div className="reward-effects" aria-hidden="true">
               {(feedback?.fast || (feedback?.milestone ?? 0) >= 5) && <span className="reward-halo" />}
               <SparkleIcon className="reward-spark spark-one" size={29} weight="fill" />
@@ -546,18 +546,18 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
             <div className="practice-feedback" role="status">
               {feedback?.mastered ? '这道题已移出错题本' : feedback?.fast ? '快准！' : feedback?.correct
                 ? <>{feedback.milestone ? `${feedback.milestone} 连对！` : '答对了'} <CheckIcon size={18} weight="bold" /></>
-                : feedback ? '再想想' : answer.tens !== '' && answer.units === '' ? '请填写个位' : ''}
+                : feedback ? '再想想' : ready ? answerHint : ''}
             </div>
           </div>
         </section>
         {error && <div className="practice-error" role="alert">{error}
           {phase === 'load-error' && <button className="text-button" onClick={() => void advance()}>重试</button>}
         </div>}
-        <div className="keypad" aria-label="数字键盘">
+        <div className={`keypad${answer.selected === null ? ' keypad-awaiting-place' : ''}`} aria-label="数字键盘">
           {buttons.map(key => <button
             key={key} type="button" className={`key${key === 'confirm' ? ' key-confirm' : ''}${key === 'delete' ? ' key-delete' : ''}`}
             aria-label={key === 'delete' ? '删除' : key === 'confirm' ? '确认' : key}
-            disabled={!ready || (key === 'confirm' && answerForSubmission(answer) === null)}
+            disabled={!ready || answer.selected === null || (key === 'confirm' && answerForSubmission(answer, singleDigit) === null)}
             onPointerDown={event => { pointerMode.current = event.pointerType === 'touch' || event.pointerType === 'pen' ? 'touch' : 'pointer' }}
             onClick={event => clickKey(event, key)}
           >{key === 'delete' ? <BackspaceIcon size={36} weight="bold" /> : key === 'confirm' ? '确认' : key}</button>)}
