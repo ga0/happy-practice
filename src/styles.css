@@ -185,6 +185,18 @@ dialog::backdrop { background: #06121bc9; }
 .history-status strong { border: 1px solid var(--light-stroke); border-radius: 10px; padding: 7px 11px; background: #fff; font-size: clamp(14px, 2vw, 17px); }
 .history-status span { font-size: 13px; color: var(--light-muted); }
 .stats-error { color: #8b4027; padding-bottom: 10px; }
+.answer-totals {
+  display: flex; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 24px;
+  margin-bottom: clamp(18px, 3vw, 30px); padding: clamp(13px, 2.55vw, 24px);
+  background: #fff; border: 1px solid var(--light-stroke); border-radius: clamp(15px, 2vw, 21px);
+}
+.answer-totals h2 { font-size: clamp(19px, 2.7vw, 26px); font-weight: 800; }
+.answer-totals p, .answer-totals dt { color: var(--light-muted); font-size: 14px; }
+.answer-totals p { margin-top: 4px; }
+.answer-totals dl { flex: 1 1 270px; max-width: 580px; display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); }
+.answer-totals dl > div { padding-left: clamp(9px, 2vw, 22px); border-left: 1px solid var(--light-stroke); }
+.answer-totals dd { font-size: clamp(22px, 3.7vw, 36px); line-height: 1.2; font-variant-numeric: tabular-nums; font-weight: 800; }
+.answer-totals dl > div:last-child dd { color: #963e31; }
 .operation-tabs, .metric-tabs { display: inline-flex; gap: 3px; padding: 4px; border-radius: 12px; background: #ebf0eb; }
 .operation-tabs { margin-bottom: 11px; border: 1px solid var(--light-stroke); }
 .operation-tabs button, .metric-tabs button { min-width: 74px; padding: 7px 12px; min-height: 36px; border: 0; border-radius: 8px; background: transparent; color: var(--light-muted); font-weight: 730; }

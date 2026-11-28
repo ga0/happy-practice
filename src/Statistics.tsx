@@ -4,14 +4,20 @@ import { ParentSettings } from './ParentSettings.tsx'
 import { RoundHistory } from './RoundHistory.tsx'
 import { config } from './domain/config.ts'
 import { digits, heatmapRows, symbol } from './domain/math.ts'
-import { factSummaries, recentHistory, regroupSummary, relatedWholeSummary, summarize } from './domain/stats.ts'
+import { countAnswers, factSummaries, recentHistory, regroupSummary, relatedWholeSummary, summarize } from './domain/stats.ts'
 import type { Attempt, History, Operation } from './domain/types.ts'
 
 const operations = { add: '加法', sub: '减法' }
-const percent = (value: number | null) => value === null ? '—' : `${Math.round(value * 100)}%`
 const seconds = (value: number | null) => value === null ? '—' : `${(value / 1000).toFixed(1)} 秒`
 const compactSeconds = (value: number) => `${(value / 1000).toFixed(1)}秒`
 const emptySummary = summarize([])
+
+function percent(value: number | null) {
+  if (value === null) return '—'
+  if (value > 0.999 && value < 1) return '>99.9%'
+  if (value > 0 && value < 0.001) return '<0.1%'
+  return `${Math.round(value * 1000) / 10}%`
+}
 
 function cellColor(ratio: number, metric: 'accuracy' | 'speed') {
   const from = metric === 'accuracy' ? [247, 203, 161] : [233, 242, 249]
@@ -63,6 +69,7 @@ export function Statistics({ history, error, reload, onBack, onClear }: Props) {
   const [metric, setMetric] = useState<'accuracy' | 'speed'>('accuracy')
   const [selection, setSelection] = useState<{ key: string; left: number; right: number } | null>(null)
   const detail = useRef<HTMLElement>(null)
+  const totals = useMemo(() => history ? countAnswers(history.attempts) : null, [history])
   const windowed = useMemo(() => history ? recentHistory(history.rounds, history.attempts) : { rounds: [], attempts: [] }, [history])
   const grouped = useMemo(() => factSummaries(windowed.attempts), [windowed])
   const rows = useMemo(() => heatmapRows(operation), [operation])
@@ -91,13 +98,24 @@ export function Statistics({ history, error, reload, onBack, onClear }: Props) {
         {error && <div className="stats-error" role="alert">{error} <button className="stats-text-button" onClick={reload}>重试</button></div>}
         {showRecords && <RoundHistory history={history} failed={Boolean(error)} />}
         <div hidden={showRecords}>
+        <section className="answer-totals" aria-labelledby="answer-totals-title">
+          <div>
+            <h2 id="answer-totals-title">累计作答</h2>
+            <p>含常规练习和错题专项</p>
+          </div>
+          <dl>
+            <div><dt>总正确率</dt><dd>{percent(totals?.accuracy ?? null)}</dd></div>
+            <div><dt>答对</dt><dd>{totals?.correct ?? '—'}</dd></div>
+            <div><dt>答错</dt><dd>{totals?.wrong ?? '—'}</dd></div>
+          </dl>
+        </section>
         <header className="stats-heading">
           <div>
             <h1>{operations[operation]}练习热力图</h1>
-            <p>每一格，都是一道直接作答的基础算式。</p>
+            <p>每格统计一道基础算式的无提示首次作答。</p>
           </div>
           <div className="history-status">
-            <strong>过去 {config.historyRounds} 轮</strong>
+            <strong>最近 {config.historyRounds} 轮常规练习</strong>
             <span>{history ? `已统计 ${windowed.rounds.length} 轮${active ? `，${active} 轮进行中` : ''}` : error ? '记录暂未载入' : '正在读取记录'}</span>
           </div>
         </header>

@@ -5,7 +5,7 @@ import { config } from '../src/domain/config.ts'
 import { factKey, heatmapRows, isTrainingQuestion, makeQuestion, parseAnswer, split } from '../src/domain/math.ts'
 import { buildThresholds, earnsSpeedReward, nextStreak, speedGroup } from '../src/domain/rewards.ts'
 import { nextQuestion } from '../src/domain/scheduler.ts'
-import { factSummaries, isIndependent, isSpeedSample, percentile, recentHistory, regroupSummary, relatedWholeSummary, summarize } from '../src/domain/stats.ts'
+import { countAnswers, factSummaries, isIndependent, isSpeedSample, percentile, recentHistory, regroupSummary, relatedWholeSummary, summarize } from '../src/domain/stats.ts'
 
 function makeRound(sequence = 1, extra = {}) {
   return {
@@ -77,6 +77,8 @@ test('whole errors and direct diagnostic fact answers are aggregated separately'
   const facts = factSummaries([wrong, correct]).get(key)
   assert.equal(facts.correct, 1)
   assert.equal(facts.amount, 1)
+  assert.equal(facts.accuracy, 1)
+  assert.deepEqual(countAnswers([wrong, correct]), { amount: 2, correct: 1, wrong: 1, accuracy: 0.5 })
   assert.equal(facts.diagnosis, 1)
   assert.equal(facts.medianMs, 4000)
   assert.equal(relatedWholeSummary([wrong, correct], key).accuracy, 0)

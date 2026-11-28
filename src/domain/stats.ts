@@ -33,13 +33,18 @@ export function percentile(values: number[], fraction: number): number | null {
   return sorted[lower] + (position - lower) * (sorted[Math.ceil(position)] - sorted[lower])
 }
 
+export function countAnswers(attempts: Attempt[]) {
+  const amount = attempts.length
+  const correct = attempts.filter(attempt => attempt.correct).length
+  return { amount, correct, wrong: amount - correct, accuracy: amount === 0 ? null : correct / amount }
+}
+
 export function summarize(attempts: Attempt[]) {
   const samples = attempts.filter(isIndependent)
-  const amount = samples.length
-  const correct = samples.filter(attempt => attempt.correct).length
+  const { amount, correct, accuracy } = countAnswers(samples)
   const speed = samples.filter(isSpeedSample)
   return {
-    amount, correct, accuracy: amount === 0 ? null : correct / amount,
+    amount, correct, accuracy,
     medianMs: percentile(speed.map(attempt => attempt.activity.elapsedMs), 0.5),
     speedAmount: speed.length,
     roundCount: new Set(samples.map(attempt => attempt.roundId)).size,
