@@ -1,6 +1,6 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
-import { BackspaceIcon, CheckIcon, LightningIcon, PauseIcon, SparkleIcon, TimerIcon } from '@phosphor-icons/react'
+import { BackspaceIcon, CheckIcon, DotsNineIcon, FireSimpleIcon, FlagPennantIcon, LightningIcon, MountainsIcon, NotebookIcon, PauseIcon, TimerIcon } from '@phosphor-icons/react'
 import { answerForEvent, answerForSubmission, deleteAnswerDigit, emptyAnswer, enterAnswerDigit } from './domain/answerDigits.ts'
 import type { AnswerDigits } from './domain/answerDigits.ts'
 import { combineInputModes, createAttempt, emptyActivity, newId } from './domain/attempts.ts'
@@ -470,25 +470,34 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
   const currentMistake = question && reviewing ? review.current?.book.get(mistakeKey(question)) : undefined
 
   return (
-    <main className={`practice-page${paused || pageInactive ? ' animation-paused' : ''}`}>
+    <main className="practice-page game-practice">
       <div className="practice-shell">
         <header className="practice-header">
+          <h1 className="practice-title"><MountainsIcon size={30} weight="duotone" aria-hidden="true" />
+            {reviewing ? '错题专项' : '加减混合练习'}
+          </h1>
           <div className="practice-head-actions">
+            {reviewing
+              ? <span className="streak-pill review-streak">本题连对 {currentMistake?.streak ?? (feedback?.mastered ? masteryStreak : 0)} / {masteryStreak}</span>
+              : <span className={`streak-pill${streak > 0 ? ' streak-live' : ''}`}><FireSimpleIcon size={20} weight="duotone" aria-hidden="true" />{streak} 连对</span>}
             <button className="pause-button" aria-label="暂停" title="暂停" disabled={phase === 'loading' || phase === 'saving'}
-              onClick={() => togglePause(true)}><PauseIcon size={25} weight="fill" /></button>
+              onClick={() => togglePause(true)}><PauseIcon size={19} weight="fill" aria-hidden="true" /><span>暂停</span></button>
             {reviewing && <button className="pause-button review-stop" disabled={phase === 'loading' || phase === 'saving'}
               onClick={() => void endOrSkip(false)}>停止专项</button>}
           </div>
-          <span className="practice-progress" aria-label={reviewing ? `第 ${index} 题` : `第 ${index} 题，共 ${round.config.roundSize} 题`}>
-            {index}{!reviewing && <span> / {round.config.roundSize}</span>}
-          </span>
-          {reviewing
-            ? <span className="streak-pill review-streak">本题连对 {currentMistake?.streak ?? 0} / {masteryStreak}</span>
-            : <span className={`streak-pill${streak > 0 ? ' streak-live' : ''}`}><LightningIcon size={18} weight="fill" />{streak} 连对</span>}
         </header>
-        {reviewing ? <div className="practice-timing review-timing">错题专项 · 剩余 {review.current?.queue.length ?? 0} 道</div>
-          : <div className="practice-timing">
-          <div className="round-countdown">
+        <section className="practice-trail" aria-label="本轮进度">
+          <div className="trail-position">
+            <span className="trail-caption"><FlagPennantIcon size={18} weight="fill" aria-hidden="true" />{reviewing ? '专项进度' : '关卡进度'}</span>
+            <strong className="practice-progress" aria-label={reviewing ? `第 ${index} 题` : `第 ${index} 题，共 ${round.config.roundSize} 题`}>
+              {String(index).padStart(2, '0')}{!reviewing && <span> / {round.config.roundSize}</span>}
+            </strong>
+            {!reviewing && <div className="trail-checkpoints" aria-hidden="true">
+              {Array.from({ length: round.config.roundSize }, (_, i) =>
+                <i key={i} className={i + 1 < index ? 'passed' : i + 1 === index ? 'current' : ''} />)}
+            </div>}
+          </div>
+          {reviewing ? <div className="trail-review">剩余 {review.current?.queue.length ?? 0} 道错题</div> : <div className="round-countdown">
             <div className="round-countdown-heading">
               <TimerIcon aria-hidden="true" size={20} weight="bold" />
               <span id="round-countdown-label">整轮倒计时</span>
@@ -503,65 +512,64 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
                   {roundCountdownExpired ? '可以继续答题' : `参考纪录 ${formatRoundDuration(recordTargetMs)}`}
                 </span>
               </>}
-          </div>
-          <div className="speed-block" aria-label={speedLabel}>
-            <LightningIcon className={threshold !== undefined && !interrupted ? 'speed-live' : ''} size={22} weight="fill" />
-            <div className="track"><div className="track-fill"
-              style={{ transform: `scaleX(${threshold === undefined || interrupted ? 0 : timeRemaining})` }} /></div>
-            <span>{speedLabel}</span>
-          </div>
-        </div>}
-        <section className="problem" aria-label="当前题目">
-          {question?.kind === 'step' && <p className="step-context">
-            {question.left} {symbol(question.operation)} {question.right}，{question.operation === 'add'
-              ? `个位相加得 ${question.exposure.intermediate}`
-              : `退位后个位相减得 ${question.exposure.intermediate}`}。十位是几？
-          </p>}
-          <div className={`equation${question?.kind === 'step' ? ' equation-step' : ''}`} aria-live="polite">
-            {question === undefined ? '—' : equationTerms(question).map((term, index) =>
-              <Fragment key={index}>
-                {index > 0 && <span className="operator">{symbol(question.operation)}</span>}
-                <span>{term}</span>
-              </Fragment>
-            )}
-          </div>
-          <div className={`answer-region${feedback?.correct ? ' is-correct' : ''}${feedback && !feedback.correct ? ' is-incorrect' : ''}${feedback?.fast ? ' is-fast' : ''}${feedback?.milestone ? ' has-milestone' : ''}${(feedback?.milestone ?? 0) >= 8 ? ' big-milestone' : ''}`}>
-            <div className="answer-places" role="group" aria-label="按位填写答案">
-              {answerPlaces.map(place => {
-                const label = place === 'tens' ? '十位' : '个位'
-                return <button type="button" className="answer-place" key={place}
-                  aria-label={answer[place] ? `${label} ${answer[place]}` : label}
-                  aria-pressed={answer.selected === place} disabled={!ready} onClick={() => choosePlace(place)}>
-                  <span>{label}</span><span className="answer-slot">{answer[place]}</span>
-                </button>
-              })}
-            </div>
-            {(feedback?.fast || Boolean(feedback?.milestone)) && <div className="reward-effects" aria-hidden="true">
-              {(feedback?.fast || (feedback?.milestone ?? 0) >= 5) && <span className="reward-halo" />}
-              <SparkleIcon className="reward-spark spark-one" size={29} weight="fill" />
-              <SparkleIcon className="reward-spark spark-two" size={19} weight="fill" />
-              <SparkleIcon className="reward-spark spark-three" size={16} weight="fill" />
-              {feedback?.fast && <LightningIcon className="reward-lightning" size={57} weight="fill" />}
-            </div>}
-            <div className="practice-feedback" role="status">
-              {feedback?.mastered ? '这道题已移出错题本' : feedback?.fast ? '快准！' : feedback?.correct
-                ? <>{feedback.milestone ? `${feedback.milestone} 连对！` : '答对了'} <CheckIcon size={18} weight="bold" /></>
-                : feedback ? '再想想' : ready ? answerHint : ''}
-            </div>
-          </div>
+          </div>}
         </section>
+        <div className="practice-console">
+          <section className="problem" aria-label="当前题目">
+            {!reviewing && <div className="speed-block" aria-label={speedLabel}>
+              <LightningIcon size={16} weight="fill" aria-hidden="true" />
+              <span>{speedLabel}</span>
+              {threshold !== undefined && !interrupted && <div className="track" aria-hidden="true"><div className="track-fill"
+                style={{ transform: `scaleX(${timeRemaining})` }} /></div>}
+            </div>}
+            {question?.kind === 'step' && <p className="step-context">
+              {question.left} {symbol(question.operation)} {question.right}，{question.operation === 'add'
+                ? `个位相加得 ${question.exposure.intermediate}`
+                : `退位后个位相减得 ${question.exposure.intermediate}`}。十位是几？
+            </p>}
+            <div className={`equation${question?.kind === 'step' ? ' equation-step' : ''}`} aria-live="polite">
+              {question === undefined ? '—' : equationTerms(question).map((term, index) =>
+                <Fragment key={index}>
+                  {index > 0 && <span className="operator">{symbol(question.operation)}</span>}
+                  <span>{term}</span>
+                </Fragment>
+              )}
+            </div>
+            <div className={`answer-region${feedback?.correct ? ' is-correct' : ''}${feedback && !feedback.correct ? ' is-incorrect' : ''}`}>
+              <div className="answer-places" role="group" aria-label="按位填写答案">
+                {answerPlaces.map(place => {
+                  const label = place === 'tens' ? '十位' : '个位'
+                  return <button type="button" className="answer-place" key={place}
+                    aria-label={answer[place] ? `${label} ${answer[place]}` : label}
+                    aria-pressed={answer.selected === place} disabled={!ready} onClick={() => choosePlace(place)}>
+                    <span>{label}</span><span className="answer-slot">{answer[place]}</span>
+                  </button>
+                })}
+              </div>
+              <div className="practice-feedback" role="status">
+                {feedback && (feedback.correct ? <CheckIcon size={18} weight="bold" aria-hidden="true" /> : <NotebookIcon size={18} weight="bold" aria-hidden="true" />)}
+                {feedback?.mastered ? '这道题已移出错题本' : feedback?.fast ? '又快又准！' : feedback?.correct
+                  ? feedback.milestone ? `${feedback.milestone} 连对！` : '答对了'
+                  : feedback ? '已记入错题本' : ready ? answerHint : ''}
+              </div>
+            </div>
+          </section>
+          <section className="keypad-panel" aria-labelledby="keypad-title">
+            <h2 className="keypad-heading" id="keypad-title"><DotsNineIcon size={19} weight="bold" aria-hidden="true" />数字键盘</h2>
+            <div className={`keypad${answer.selected === null ? ' keypad-awaiting-place' : ''}`}>
+              {buttons.map(key => <button
+                key={key} type="button" className={`key${key === 'confirm' ? ' key-confirm' : ''}${key === 'delete' ? ' key-delete' : ''}`}
+                aria-label={key === 'delete' ? '删除' : key === 'confirm' ? '确认' : key}
+                disabled={!ready || answer.selected === null || (key === 'confirm' && answerForSubmission(answer, singleDigit) === null)}
+              onPointerDown={event => { pointerMode.current = event.pointerType === 'touch' || event.pointerType === 'pen' ? 'touch' : 'pointer' }}
+              onClick={event => clickKey(event, key)}
+            >{key === 'delete' ? <BackspaceIcon size={36} weight="bold" /> : key === 'confirm' ? '确认' : key}</button>)}
+            </div>
+          </section>
+        </div>
         {error && <div className="practice-error" role="alert">{error}
           {phase === 'load-error' && <button className="text-button" onClick={() => void advance()}>重试</button>}
         </div>}
-        <div className={`keypad${answer.selected === null ? ' keypad-awaiting-place' : ''}`} aria-label="数字键盘">
-          {buttons.map(key => <button
-            key={key} type="button" className={`key${key === 'confirm' ? ' key-confirm' : ''}${key === 'delete' ? ' key-delete' : ''}`}
-            aria-label={key === 'delete' ? '删除' : key === 'confirm' ? '确认' : key}
-            disabled={!ready || answer.selected === null || (key === 'confirm' && answerForSubmission(answer, singleDigit) === null)}
-            onPointerDown={event => { pointerMode.current = event.pointerType === 'touch' || event.pointerType === 'pen' ? 'touch' : 'pointer' }}
-            onClick={event => clickKey(event, key)}
-          >{key === 'delete' ? <BackspaceIcon size={36} weight="bold" /> : key === 'confirm' ? '确认' : key}</button>)}
-        </div>
       </div>
       <dialog className="pause-dialog" ref={dialog} aria-labelledby="pause-title"
         onCancel={event => { event.preventDefault(); togglePause(false) }}>
