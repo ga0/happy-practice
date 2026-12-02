@@ -1,0 +1,195 @@
+.battle-scene {
+  --monster-x: 76%;
+  --still-x: 75%;
+  --bolt-x: 18%;
+  --bolt-rise: 0px;
+  --impact: 0;
+  position: relative;
+  isolation: isolate;
+  overflow: hidden;
+  flex: none;
+  width: 100%;
+  height: var(--battle-height, clamp(126px, 19vh, 180px));
+  background: #82998a;
+  border: 1px solid #77867a;
+  border-radius: 12px;
+  box-shadow: 0 3px 0 #21382e;
+  contain: layout paint;
+  pointer-events: none;
+}
+.battle-scene::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  background: linear-gradient(180deg, #d8d5af1c, #abbda12b 57%, #344e3830),
+    url('./assets/valley.webp') 54% 57% / cover no-repeat;
+  filter: saturate(.49) brightness(.9);
+}
+.battle-ground {
+  position: absolute;
+  inset: auto 0 0;
+  height: 18%;
+  border-top: 3px solid #788567;
+  background: linear-gradient(180deg, #68785a 0 22%, #637355 22% 42%, #59694e 42% 67%, #53634b 67%);
+}
+.battle-ground::after {
+  content: '';
+  position: absolute;
+  inset: 0;
+  opacity: .58;
+  background: repeating-linear-gradient(95deg, transparent 0 17px, #8d9877 17px 23px, transparent 23px 61px) 0 18% / 100% 2px no-repeat,
+    repeating-linear-gradient(90deg, transparent 0 67px, #465a45 67px 77px, transparent 77px 106px) 0 69% / 100% 2px no-repeat;
+}
+.battle-actor {
+  position: absolute;
+  bottom: 13%;
+  width: 18%;
+  height: 72%;
+  transform: translateX(-50%);
+}
+.battle-actor::before {
+  content: '';
+  position: absolute;
+  left: 50%;
+  bottom: -2%;
+  width: 67%;
+  max-width: 78px;
+  height: 8%;
+  border-radius: 50%;
+  background: #26372e50;
+  transform: translateX(-50%);
+}
+.battle-actor img {
+  position: relative;
+  display: block;
+  width: 100%;
+  height: 100%;
+  object-fit: contain;
+  object-position: center bottom;
+  image-rendering: pixelated;
+  transform-origin: 50% 97%;
+}
+.battle-mage { left: 12%; }
+.battle-monster { left: var(--monster-x); height: 64%; }
+.battle-monster img { animation: monster-walk .68s steps(3, end) infinite alternate; }
+@keyframes monster-walk {
+  from { transform: translateY(0) rotate(-1.4deg); }
+  to { transform: translateY(-2px) rotate(1.4deg); }
+}
+.battle-scene[data-running="false"] .battle-monster img { animation-play-state: paused; }
+.battle-scene[data-phase="cast"] .battle-mage img { transform: rotate(3deg); }
+.battle-scene[data-phase="impact"] .battle-monster img {
+  animation: none;
+  transform: translateY(var(--recoil-rise)) rotate(var(--recoil-angle));
+}
+.battle-magic {
+  position: absolute;
+  left: var(--bolt-x);
+  bottom: calc(33% + var(--bolt-rise));
+  display: none;
+  transform: translate(-50%, -50%);
+}
+.battle-scene[data-phase="cast"] .battle-magic,
+.battle-scene[data-phase="impact"] .battle-magic { display: block; }
+.battle-scene[data-phase="impact"] .battle-magic { left: var(--monster-x); bottom: 47%; }
+.battle-scene[data-phase="cast"] .battle-magic::before {
+  content: '';
+  position: absolute;
+  right: 53%;
+  top: 45%;
+  width: 26px;
+  height: 5px;
+  background: linear-gradient(90deg, transparent, #e1dab6cc);
+  clip-path: polygon(0 45%, 100% 0, 100% 100%);
+}
+.battle-spell {
+  position: relative;
+  display: grid;
+  width: 29px;
+  height: 29px;
+  place-items: center;
+  filter: drop-shadow(1px 2px 0 #455e4f);
+}
+.spell-core, .spell-twin {
+  grid-area: 1 / 1;
+  width: 19px;
+  height: 20px;
+  background: #f1ddb1;
+  clip-path: polygon(50% 0, 63% 35%, 100% 50%, 63% 64%, 50% 100%, 36% 65%, 0 50%, 35% 36%);
+}
+.spell-twin, .spell-rune, .spell-halo, .spell-constellation { display: none; }
+.battle-scene:is([data-tier="twins"], [data-tier="rune"], [data-tier="halo"]) .spell-twin {
+  display: block;
+  width: 15px;
+  height: 15px;
+  background: #c8decf;
+  transform: translate(-15px, -8px);
+}
+.battle-scene:is([data-tier="rune"], [data-tier="halo"]) .spell-rune {
+  display: block;
+  position: absolute;
+  inset: -1px;
+  border: 2px solid #d4c7a3;
+  transform: rotate(45deg);
+}
+.battle-scene[data-tier="halo"] .spell-halo {
+  display: block;
+  position: absolute;
+  inset: -11px;
+  border: 2px dashed #e2d8b8;
+  border-radius: 50%;
+}
+.battle-scene[data-phase="impact"] .battle-spell::after {
+  content: '';
+  position: absolute;
+  inset: -5px;
+  border: 2px solid #e7dab7;
+  border-radius: 50%;
+  transform: scale(calc(.7 + .65 * var(--impact)));
+  opacity: calc(.97 - .6 * var(--impact));
+}
+.battle-scene[data-phase="impact"] .spell-rune {
+  transform: rotate(calc(45deg + 35deg * var(--impact))) scale(calc(.9 + .35 * var(--impact)));
+}
+.battle-scene[data-phase="impact"][data-tier="halo"] .spell-constellation {
+  position: absolute;
+  inset: 0;
+  display: block;
+}
+.spell-constellation i {
+  --ray: 0deg;
+  position: absolute;
+  top: calc(50% - 5px);
+  left: calc(50% - 5px);
+  width: 10px;
+  height: 10px;
+  background: #dfdfbe;
+  clip-path: polygon(50% 0, 64% 36%, 100% 50%, 64% 64%, 50% 100%, 36% 64%, 0 50%, 36% 36%);
+  transform: rotate(var(--ray)) translateX(calc(19px + 26px * var(--impact)));
+  opacity: calc(1 - .65 * var(--impact));
+}
+.spell-constellation i:nth-child(2) { --ray: 60deg; }
+.spell-constellation i:nth-child(3) { --ray: 120deg; }
+.spell-constellation i:nth-child(4) { --ray: 180deg; }
+.spell-constellation i:nth-child(5) { --ray: 240deg; }
+.spell-constellation i:nth-child(6) { --ray: 300deg; }
+@media (max-width: 675px) {
+  .battle-scene { height: var(--battle-height, clamp(96px, 15vh, 136px)); }
+  .battle-actor { width: 19%; }
+  .battle-spell { transform: scale(.8); }
+}
+@media (orientation: landscape) and (max-height: 540px) {
+  .battle-scene { height: var(--battle-height, 78px); }
+  .battle-spell { transform: scale(.68); }
+}
+@media (prefers-reduced-motion: reduce) {
+  .battle-monster { left: var(--still-x); }
+  .battle-scene .battle-actor img { animation: none; transform: none; }
+  .battle-scene[data-phase="cast"] .battle-mage img,
+  .battle-scene[data-phase="impact"] .battle-monster img { transform: none; }
+  .battle-scene[data-phase="cast"] .battle-magic { left: 18%; bottom: 38%; }
+  .battle-scene[data-phase="cast"] .battle-magic::before { display: none; }
+  .battle-scene[data-phase="impact"] .battle-magic { left: var(--still-x); }
+  .battle-scene .battle-magic { --impact: .5; }
+}

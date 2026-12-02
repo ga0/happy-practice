@@ -85,7 +85,17 @@
   padding: clamp(32px, 5.1vw, 66px);
   text-align: left;
 }
-.game-lobby .lobby-hero-content { max-width: 32em; }
+.game-lobby .lobby-duel {
+  position: absolute; inset: 0; z-index: -1; overflow: hidden; pointer-events: none;
+}
+.lobby-duel img, .result-mage { object-fit: contain; image-rendering: pixelated; }
+.lobby-duel img {
+  position: absolute; bottom: 16%; max-width: 18%;
+  filter: saturate(.74) drop-shadow(0 5px 2px #15292080);
+}
+.lobby-mage { left: 47%; height: clamp(90px, 13vw, 170px); }
+.lobby-monster { right: 7%; height: clamp(92px, 14vw, 182px); }
+.game-lobby .lobby-hero-content { width: min(44%, 31em); }
 .game-lobby .start-panel h1 {
   font-size: clamp(43px, 5.8vw, 78px);
   font-weight: 900;
@@ -168,6 +178,9 @@
   color: var(--lobby-gold);
 }
 .game-lobby .result-panel h1 { font-size: clamp(28px, 4vw, 48px); letter-spacing: .01em; }
+.result-battle-title { min-width: 0; }
+.result-battle-title p { margin-top: 6px; font-size: 15px; color: #e2e3cf; }
+.result-mage { height: clamp(52px, 9vw, 94px); max-width: 20%; margin-left: auto; }
 .game-lobby .result-body { padding: clamp(16px, 3.5vw, 32px); }
 .game-lobby .result-metrics {
   margin: 0 0 18px;
@@ -198,10 +211,14 @@
 
 @media (max-width: 620px) {
   .game-lobby .lobby-landscape {
-    min-height: 410px;
+    min-height: 450px;
     align-items: flex-end;
     padding: 28px 23px;
   }
+  .game-lobby .lobby-hero-content { width: 100%; }
+  .lobby-duel img { top: 11%; bottom: auto; max-width: 28%; height: 88px; }
+  .lobby-mage { left: 18%; }
+  .lobby-monster { right: 13%; }
   .game-lobby .lobby-landscape::before { background-position: 85% center; }
   .game-lobby .lobby-landscape::after {
     background: linear-gradient(0deg, #152e27 0%, #152e27e8 20%, #152e27a3 47%, #152e2700 85%);

@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
-import { ArrowsLeftRightIcon, ChartBarIcon, FlagPennantIcon, MountainsIcon, NotebookIcon, PlayIcon, StackIcon, StepsIcon, TrophyIcon } from '@phosphor-icons/react'
+import { ArrowsLeftRightIcon, ChartBarIcon, FlagPennantIcon, MagicWandIcon, NotebookIcon, PlayIcon, StackIcon, StepsIcon } from '@phosphor-icons/react'
+import mage from './assets/mage.webp'
+import monster from './assets/monster.webp'
 import { MistakeBook } from './MistakeBook.tsx'
 import { Practice } from './Practice.tsx'
 import type { Result } from './Practice.tsx'
@@ -137,7 +139,7 @@ export function App() {
     <main className="home-page game-lobby">
       <div className="home-shell">
         <header className="home-header">
-          <div className="brand"><i aria-hidden="true"><MountainsIcon size={27} weight="fill" /></i><span>数学专项训练</span></div>
+          <div className="brand"><i aria-hidden="true"><MagicWandIcon size={27} weight="duotone" /></i><span>数学专项训练</span></div>
           <div className="home-header-actions">
             <button className="parent-button" disabled={starting} onClick={openMistakeBook}>
               <NotebookIcon size={20} weight="bold" />错题本
@@ -150,15 +152,19 @@ export function App() {
         {screen === 'result' && result ? <section className="result-panel">
           <header className="result-banner">
             <div className="result-icon" aria-hidden="true">
-              {result.completed ? <TrophyIcon size={32} weight="fill" /> : <FlagPennantIcon size={32} weight="fill" />}
+              {result.completed ? <MagicWandIcon size={32} weight="duotone" /> : <FlagPennantIcon size={32} weight="fill" />}
             </div>
-            <h1>{result.review ? (result.completed ? '错题专项完成！' : '错题专项已结束') : (result.completed ? '本轮完成！' : '本轮已结束')}</h1>
+            <div className="result-battle-title">
+              <h1>{result.review ? (result.completed ? '错题专项完成！' : '错题专项已结束') : (result.completed ? '本轮练习完成！' : '本轮已结束')}</h1>
+              <p>本轮施法 {result.casts} 次{result.review && ` · 最高 ${result.longest} 连击`}</p>
+            </div>
+            <img className="result-mage" src={mage} alt="" />
           </header>
           <div className="result-body">
             <dl className="result-metrics">
               <div><dt>完成题数</dt><dd>{result.answered}</dd></div>
               <div><dt>{result.review ? '答对次数' : '首次答对'}</dt><dd>{result.correct}</dd></div>
-              <div><dt>{result.review ? '移出错题本' : '最长连对'}</dt><dd>{result.review ? result.mastered : result.longest}</dd></div>
+              <div><dt>{result.review ? '移出错题本' : '最高连击'}</dt><dd>{result.review ? result.mastered : result.longest}</dd></div>
             </dl>
             <div className="round-speed-result" aria-label="整轮用时">
               <span>本轮用时 <strong>{formatRoundDuration(result.elapsedMs)}</strong></span>
@@ -199,9 +205,13 @@ export function App() {
           </div>
         </section> : <section className="start-panel">
           <div className="lobby-landscape">
+            <div className="lobby-duel" aria-hidden="true">
+              <img className="lobby-mage" src={mage} alt="" />
+              <img className="lobby-monster" src={monster} alt="" />
+            </div>
             <div className="lobby-hero-content">
-              <h1>加减法<span>山谷探险</span></h1>
-              <p className="home-lead">完成一轮练习，挑战自己的最快纪录。</p>
+              <h1>加减法<span>山谷守卫战</span></h1>
+              <p className="home-lead">化身法师，答对一题就施法击退妖怪。连续答对，法术特效更强！</p>
               {error && <p className="home-error" role="alert">{error}</p>}
               <button className="primary-button" disabled={starting} onClick={() => void start()}>
                 <PlayIcon size={19} weight="fill" aria-hidden="true" />{starting ? '正在准备…' : '开始训练'}

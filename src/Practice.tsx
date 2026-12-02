@@ -1,13 +1,15 @@
 import { Fragment, useEffect, useRef, useState } from 'react'
 import type { MouseEvent as ReactMouseEvent } from 'react'
-import { BackspaceIcon, CheckIcon, DotsNineIcon, FireSimpleIcon, FlagPennantIcon, LightningIcon, MountainsIcon, NotebookIcon, PauseIcon, TimerIcon } from '@phosphor-icons/react'
+import { BackspaceIcon, CheckIcon, DotsNineIcon, FireSimpleIcon, FlagPennantIcon, LightningIcon, MagicWandIcon, NotebookIcon, PauseIcon, TimerIcon } from '@phosphor-icons/react'
+import { BattleScene } from './BattleScene.tsx'
 import { answerForEvent, answerForSubmission, deleteAnswerDigit, emptyAnswer, enterAnswerDigit } from './domain/answerDigits.ts'
 import type { AnswerDigits } from './domain/answerDigits.ts'
 import { combineInputModes, createAttempt, emptyActivity, newId } from './domain/attempts.ts'
+import { spellTier } from './domain/battle.ts'
 import { equationTerms, symbol } from './domain/math.ts'
 import { masteryStreak, mistakeKey, reviewQuestion, updateMistake } from './domain/mistakes.ts'
 import type { MistakeEntry } from './domain/mistakes.ts'
-import { canChallenge, nextStreak, roundSummary, speedGroup } from './domain/rewards.ts'
+import { canChallenge, roundSummary, speedGroup } from './domain/rewards.ts'
 import { countdownSeconds, formatCountdown, formatRoundDuration } from './domain/roundSpeed.ts'
 import { nextQuestion } from './domain/scheduler.ts'
 import type { Activity, Attempt, DigitPlace, InputMode, Interruption, Presentation, Question, Round } from './domain/types.ts'
@@ -16,6 +18,7 @@ import './round-speed.css'
 
 type Phase = 'loading' | 'ready' | 'saving' | 'feedback' | 'load-error'
 type BasicMode = Exclude<InputMode, 'mixed'>
+const spellNames = { spark: '星火', twins: '双星弹', rune: '符文', halo: '星环' }
 
 interface LiveQuestion {
   presentation: Presentation
@@ -34,6 +37,7 @@ interface Result {
   answered: number
   skipped: number
   correct: number
+  casts: number
   longest: number
   completed: boolean
   mistakes: { ordinal: number; question: Question; response: string }[]
@@ -78,8 +82,8 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
   const [answer, setAnswer] = useState(emptyAnswer)
   const [mode, setMode] = useState<InputMode | null>(null)
   const [preferredMode, setPreferredMode] = useState(() => mostRecentInput(round, history.recent))
-  const [streak, setStreak] = useState(0)
-  const [feedback, setFeedback] = useState<{ correct: boolean; fast: boolean; milestone: number; mastered: boolean } | null>(null)
+  const [battle, setBattle] = useState({ hits: 0, streak: 0, highest: 0 })
+  const [feedback, setFeedback] = useState<{ correct: boolean; fast: boolean; mastered: boolean } | null>(null)
   const [error, setError] = useState('')
   const [timeRemaining, setTimeRemaining] = useState(1)
   const [roundSecondsRemaining, setRoundSecondsRemaining] = useState(
@@ -90,7 +94,6 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
   const submitted = useRef<Attempt[]>([])
   const previousQuestionsMs = useRef(0)
   const phaseRef = useRef<Phase>('loading')
-  const streakRef = useRef(0)
   const blockers = useRef(new Set<Interruption>(document.hidden ? ['hidden'] : []))
   const feedbackRemaining = useRef(round.config.feedbackMs)
   const pointerMode = useRef<BasicMode | null>(null)
@@ -178,8 +181,8 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
     const recordResult = !recordEligible ? null
       : recordTargetMs === null ? 'first' : elapsedMs < recordTargetMs ? 'faster' : null
     onDone({
-      answered: submitted.current.length, longest: result.longest, completed,
-      correct: reviewing ? submitted.current.filter(attempt => attempt.correct).length : result.correct,
+      answered: submitted.current.length, longest: battle.highest, completed,
+      casts: battle.hits, correct: reviewing ? battle.hits : result.correct,
       skipped, elapsedMs, recordTargetMs, recordResult, review: reviewing, mastered: review.current?.mastered ?? 0,
       mistakes: shown.current.flatMap(({ id, ordinal, question }) => {
         const attempt = wrong.get(id)
@@ -344,12 +347,13 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
       reviewSession.mastered++
     }
     setPreferredMode(activity.inputMode!)
-    streakRef.current = nextStreak(streakRef.current, attempt)
-    setStreak(streakRef.current)
-    const milestone = canChallenge(attempt.question) && attempt.correct && round.config.streakMilestones.includes(streakRef.current)
-      ? streakRef.current : 0
-    setFeedback({ correct: attempt.correct, fast: attempt.fast, milestone, mastered })
-    feedbackRemaining.current = round.config.feedbackMs
+    setBattle(previous => {
+      const streak = attempt.correct ? previous.streak + 1 : 0
+      return { hits: previous.hits + Number(attempt.correct), streak, highest: Math.max(previous.highest, streak) }
+    })
+    setFeedback({ correct: attempt.correct, fast: attempt.fast, mastered })
+    const lastQuestion = reviewSession ? reviewSession.queue.length === 0 : current.presentation.ordinal === round.config.roundSize
+    feedbackRemaining.current = lastQuestion && attempt.correct ? Math.max(650, round.config.feedbackMs) : round.config.feedbackMs
     changePhase('feedback')
   }
 
@@ -473,46 +477,53 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
     <main className="practice-page game-practice">
       <div className="practice-shell">
         <header className="practice-header">
-          <h1 className="practice-title"><MountainsIcon size={30} weight="duotone" aria-hidden="true" />
-            {reviewing ? '错题专项' : '加减混合练习'}
+          <h1 className="practice-title"><MagicWandIcon size={30} weight="duotone" aria-hidden="true" />
+            {reviewing ? '错题专项' : '山谷守卫战'}
           </h1>
           <div className="practice-head-actions">
-            {reviewing
-              ? <span className="streak-pill review-streak">本题连对 {currentMistake?.streak ?? (feedback?.mastered ? masteryStreak : 0)} / {masteryStreak}</span>
-              : <span className={`streak-pill${streak > 0 ? ' streak-live' : ''}`}><FireSimpleIcon size={20} weight="duotone" aria-hidden="true" />{streak} 连对</span>}
+            <span className={`streak-pill${battle.streak > 0 ? ' streak-live' : ''}`}>
+              <FireSimpleIcon size={20} weight="duotone" aria-hidden="true" />
+              <span className="battle-combo"><span>{battle.streak} 连击</span><strong>{spellNames[spellTier(battle.streak)]}</strong></span>
+            </span>
             <button className="pause-button" aria-label="暂停" title="暂停" disabled={phase === 'loading' || phase === 'saving'}
               onClick={() => togglePause(true)}><PauseIcon size={19} weight="fill" aria-hidden="true" /><span>暂停</span></button>
             {reviewing && <button className="pause-button review-stop" disabled={phase === 'loading' || phase === 'saving'}
               onClick={() => void endOrSkip(false)}>停止专项</button>}
           </div>
         </header>
-        <section className="practice-trail" aria-label="本轮进度">
-          <div className="trail-position">
-            <span className="trail-caption"><FlagPennantIcon size={18} weight="fill" aria-hidden="true" />{reviewing ? '专项进度' : '关卡进度'}</span>
-            <strong className="practice-progress" aria-label={reviewing ? `第 ${index} 题` : `第 ${index} 题，共 ${round.config.roundSize} 题`}>
-              {String(index).padStart(2, '0')}{!reviewing && <span> / {round.config.roundSize}</span>}
-            </strong>
-            {!reviewing && <div className="trail-checkpoints" aria-hidden="true">
-              {Array.from({ length: round.config.roundSize }, (_, i) =>
-                <i key={i} className={i + 1 < index ? 'passed' : i + 1 === index ? 'current' : ''} />)}
+        <section className="battle-board" aria-label="守关战场">
+          <BattleScene active={presentation !== null && !paused && !pageInactive && phase !== 'load-error'} hits={battle.hits} streak={battle.streak} />
+          <div className="battle-hud" aria-label="本轮进度">
+            <div className="trail-position">
+              <span className="trail-caption"><FlagPennantIcon size={17} weight="fill" aria-hidden="true" />{reviewing ? '专项' : '题目'}</span>
+              <strong className="practice-progress" aria-label={reviewing ? `第 ${index} 题` : `第 ${index} 题，共 ${round.config.roundSize} 题`}>
+                {String(index).padStart(2, '0')}{!reviewing && <span> / {round.config.roundSize}</span>}
+              </strong>
+              {!reviewing && <div className="trail-checkpoints" aria-hidden="true">
+                {Array.from({ length: round.config.roundSize }, (_, i) =>
+                  <i key={i} className={i + 1 < index ? 'passed' : i + 1 === index ? 'current' : ''} />)}
+              </div>}
+            </div>
+            {reviewing ? <div className="trail-review">
+              <span>剩余 {review.current?.queue.length ?? 0} 道</span>
+              <span>本题连对 {currentMistake?.streak ?? (feedback?.mastered ? masteryStreak : 0)} / {masteryStreak}</span>
+            </div> : <div className="round-countdown">
+              <div className="round-countdown-heading">
+                <TimerIcon aria-hidden="true" size={20} weight="bold" />
+                <span id="round-countdown-label">整轮倒计时</span>
+              </div>
+              {roundSecondsRemaining === null || recordTargetMs === null
+                ? <span className="round-countdown-note">完成一轮，建立速度纪录</span>
+                : <>
+                  <span className="round-countdown-value" role="timer" aria-labelledby="round-countdown-label">
+                    {formatCountdown(roundSecondsRemaining)}
+                  </span>
+                  <span className="round-countdown-note">
+                    {roundCountdownExpired ? '可以继续答题' : `参考纪录 ${formatRoundDuration(recordTargetMs)}`}
+                  </span>
+                </>}
             </div>}
           </div>
-          {reviewing ? <div className="trail-review">剩余 {review.current?.queue.length ?? 0} 道错题</div> : <div className="round-countdown">
-            <div className="round-countdown-heading">
-              <TimerIcon aria-hidden="true" size={20} weight="bold" />
-              <span id="round-countdown-label">整轮倒计时</span>
-            </div>
-            {roundSecondsRemaining === null || recordTargetMs === null
-              ? <span className="round-countdown-note">完成一轮，建立速度纪录</span>
-              : <>
-                <span className="round-countdown-value" role="timer" aria-labelledby="round-countdown-label">
-                  {formatCountdown(roundSecondsRemaining)}
-                </span>
-                <span className="round-countdown-note">
-                  {roundCountdownExpired ? '可以继续答题' : `参考纪录 ${formatRoundDuration(recordTargetMs)}`}
-                </span>
-              </>}
-          </div>}
         </section>
         <div className="practice-console">
           <section className="problem" aria-label="当前题目">
@@ -549,7 +560,7 @@ export function Practice({ round, history, recordTargetMs, reviewItems, onDone }
               <div className="practice-feedback" role="status">
                 {feedback && (feedback.correct ? <CheckIcon size={18} weight="bold" aria-hidden="true" /> : <NotebookIcon size={18} weight="bold" aria-hidden="true" />)}
                 {feedback?.mastered ? '这道题已移出错题本' : feedback?.fast ? '又快又准！' : feedback?.correct
-                  ? feedback.milestone ? `${feedback.milestone} 连对！` : '答对了'
+                  ? '答对了'
                   : feedback ? '已记入错题本' : ready ? answerHint : ''}
               </div>
             </div>
